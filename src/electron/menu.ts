@@ -5,7 +5,6 @@ import {
   MenuItemConstructorOptions,
   shell,
 } from 'electron'
-import { checkForUpdates } from './updater'
 import { createEmitIpcMenuItemHandler } from './ipc'
 
 const mac = process.platform === 'darwin'
@@ -42,11 +41,6 @@ export function getTemplateFromKeymap(
               {
                 label: 'Add Local Space',
                 click: createEmitIpcMenuItemHandler('create-local-space'),
-              },
-              { type: 'separator' },
-              {
-                label: 'Check For Updates',
-                click: checkForUpdates,
               },
               { type: 'separator' },
               { role: 'services' },
@@ -110,11 +104,6 @@ export function getTemplateFromKeymap(
             {
               label: 'Add Local Space',
               click: createEmitIpcMenuItemHandler('create-local-space'),
-            },
-            { type: 'separator' },
-            {
-              label: 'Check For Updates',
-              click: checkForUpdates,
             },
             { type: 'separator' },
             {
