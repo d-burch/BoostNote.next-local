@@ -2,6 +2,9 @@
   <h1><img src="static/logo.svg" width="30"> Boost Note Local</h1>
 </div>
 
+**Fork of [Boost Note Local](https://github.com/BoostIO/BoostNote.next-local)**  
+
+
 Standalone app separated from Boost Note for better local space support. See [Roadmap](https://github.com/BoostIO/BoostNote.next-local/discussions/43).
 
 > ## Boost Note
