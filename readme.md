@@ -2,7 +2,10 @@
   <h1><img src="static/logo.svg" width="30"> Boost Note Local</h1>
 </div>
 
-Standalone app separated from Boost Note for better local space support. See [Roadmap](https://github.com/BoostIO/BoostNote.next-local/discussions/43).
+**Standalone fork of [Boost Note Local](https://github.com/BoostIO/BoostNote.next-local)**  
+
+
+And the Boost Note Local app was a standalone separated from Boost Note for better local space support. See [Roadmap](https://github.com/BoostIO/BoostNote.next-local/discussions/43).
 
 > ## Boost Note
 >
@@ -59,6 +62,12 @@ npm run dev:electron
 ```
 
 > For Windows users, If `npm run dev:electron` doesn't spawn an electron window, please try again after removing `%APPDATA%\electron` directory.
+
+#### Build on OpenSuse Linux
+`source ~/.nvm/nvm.sh && nvm use 14`  
+`npm run build:electron`  
+`npm run meta && npx electron-builder --linux AppImage`  
+
 
 ## License
 

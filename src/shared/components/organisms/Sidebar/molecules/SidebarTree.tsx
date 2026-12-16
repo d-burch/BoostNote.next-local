@@ -1,4 +1,4 @@
-import React, { DragEvent, useCallback, useMemo, useRef, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import styled from '../../../../lib/styled'
 import cc from 'classcat'
 import { FoldingProps } from '../../../atoms/FoldingWrapper'
@@ -7,6 +7,13 @@ import { MenuItem } from '../../../../lib/stores/contextMenu/types'
 import SidebarTreeForm from '../atoms/SidebarTreeForm'
 import { DraggedTo, onDragLeaveCb, SidebarDragState } from '../../../../lib/dnd'
 import SidebarItem from '../atoms/SidebarTreeItem'
+import {
+  DROP_BORDER_ATTR,
+  DROP_IN_ATTR,
+  DROP_KEY_ATTR,
+  SidebarPointerDragProvider,
+  useSidebarPointerDrag,
+} from './SidebarPointerDrag'
 
 interface SidebarTreeProps {
   tree: SidebarNavCategory[]
@@ -78,11 +85,8 @@ const SidebarTree = ({ tree, topRows }: SidebarTreeProps) => {
   const [draggingCategory, setDraggingCategory] = useState(false)
 
   return (
-    <Container className='sidebar__tree'>
-      <div className='sidebar__tree__wrapper'>
-        {topRows != null && (
-          <div className='sidebar__tree__rows--top'>{topRows}</div>
-        )}
+    <SidebarPointerDragProvider>
+      <SidebarTreeContainer topRows={topRows}>
         <div className='sidebar__tree__scroller'>
           {tree.map((category, i) => {
             if (category.hidden) {
@@ -102,6 +106,31 @@ const SidebarTree = ({ tree, topRows }: SidebarTreeProps) => {
             )
           })}
         </div>
+      </SidebarTreeContainer>
+    </SidebarPointerDragProvider>
+  )
+}
+
+const SidebarTreeContainer = ({
+  topRows,
+  children,
+}: {
+  topRows?: React.ReactNode
+  children: React.ReactNode
+}) => {
+  const { draggedKey } = useSidebarPointerDrag()
+  return (
+    <Container
+      className={cc([
+        'sidebar__tree',
+        draggedKey != null && 'sidebar__tree--dragging',
+      ])}
+    >
+      <div className='sidebar__tree__wrapper'>
+        {topRows != null && (
+          <div className='sidebar__tree__rows--top'>{topRows}</div>
+        )}
+        {children}
       </div>
     </Container>
   )
@@ -117,7 +146,6 @@ const SidebarCategory = ({
   setDraggingCategory: React.Dispatch<React.SetStateAction<boolean>>
 }) => {
   const [creationFormIsOpened, setCreationFormIsOpened] = useState(false)
-  const [draggingItem, setDraggingItem] = useState(false)
   const [showCreateForm, setShowCreateForm] = useState(false)
   const [placeholder, setPlaceholder] = useState('')
   const creationCallbackRef = useRef<((val: string) => Promise<void>) | null>(
@@ -198,8 +226,6 @@ const SidebarCategory = ({
               key={row.id}
               prefix={category.label}
               setCreationFormIsOpened={setCreationFormIsOpened}
-              draggingItem={draggingItem}
-              setDraggingItem={setDraggingItem}
               draggingCategory={draggingCategory}
             />
           ))}
@@ -264,20 +290,22 @@ const SidebarNestedTreeRow = ({
   row,
   prefix,
   setCreationFormIsOpened,
-  draggingItem,
-  setDraggingItem,
   draggingCategory,
 }: {
   isLastRow: boolean
-  draggingItem: boolean
-  setDraggingItem: React.Dispatch<React.SetStateAction<boolean>>
   row: SidebarTreeChildRow
   prefix?: string
   setCreationFormIsOpened: React.Dispatch<React.SetStateAction<boolean>>
   draggingCategory: boolean
 }) => {
-  const [draggedOver, setDraggedOver] = useState<SidebarDragState>()
-  const dragRef = useRef<HTMLDivElement>(null)
+  const { draggedKey, target, registerRow, startDrag } = useSidebarPointerDrag()
+  const dropKey = `${prefix}-${row.id}`
+  const draggingItem = draggedKey != null
+  const draggedOver =
+    target != null && target.key === dropKey ? target.position : undefined
+  const isDragged = draggedKey === dropKey
+
+  useEffect(() => registerRow(dropKey, row), [registerRow, dropKey, row])
   const [showCreateForm, setShowCreateForm] = useState(false)
   const [placeholder, setPlaceholder] = useState('')
   const creationCallbackRef = useRef<((val: string) => Promise<void>) | null>(
@@ -308,89 +336,33 @@ const SidebarNestedTreeRow = ({
     [row.controls, row.folding, creationCallbackRef, setCreationFormIsOpened]
   )
 
-  const onDragStart = useCallback(
-    (event: any) => {
-      event.stopPropagation()
-      if (row.onDragStart != null) {
-        row.onDragStart()
-      }
-      setDraggingItem(true)
-    },
-    [row, setDraggingItem]
-  )
-
-  const onDrop = useCallback(
-    (event: React.DragEvent, position: SidebarDragState) => {
-      event.preventDefault()
-      if (row.onDrop != null) {
-        row.onDrop(position)
-      }
-      setDraggedOver(undefined)
-      setDraggingItem(false)
-    },
-    [row, setDraggingItem]
-  )
-
   return (
     <div className='sidebar__drag__zone__wrapper'>
       {draggingItem && row.dropAround && (
         <div
-          draggable={true}
           className={cc([
             'sidebar__drag__zone__border',
             draggedOver === DraggedTo.beforeItem &&
               'sidebar__drag__zone__border--active',
           ])}
-          onDragOver={(event) => {
-            event.preventDefault()
-            event.stopPropagation()
-            setDraggedOver(DraggedTo.beforeItem)
-          }}
-          onDragLeave={(event: DragEvent) => {
-            event.preventDefault()
-            event.stopPropagation()
-            setDraggedOver(undefined)
-          }}
-          onDrop={(event) => {
-            event.stopPropagation()
-            onDrop(event, DraggedTo.beforeItem)
+          {...{
+            [DROP_KEY_ATTR]: dropKey,
+            [DROP_BORDER_ATTR]: DraggedTo.beforeItem,
           }}
         />
       )}
       <div
-        ref={dragRef}
         className={cc([
           'sidebar__drag__zone',
+          isDragged && 'sidebar__drag__zone--dragged',
           !draggingCategory &&
             draggedOver === DraggedTo.insideFolder &&
             `sidebar__drag__zone--dragged-over`,
         ])}
-        draggable={row.onDragStart != null}
-        onDragStart={onDragStart}
-        onDrop={(event) => {
-          if (!row.dropIn) {
-            return
-          }
-          event.stopPropagation()
-          onDrop(event, DraggedTo.insideFolder)
-        }}
-        onDragLeave={(event) => {
-          onDragLeaveCb(event, dragRef, () => {
-            setDraggedOver(undefined)
-          })
-        }}
-        onDragEnd={() => {
-          if (row.onDragEnd != null) {
-            row.onDragEnd()
-          }
-        }}
-        onDragOver={(event) => {
-          event.preventDefault()
-          event.stopPropagation()
-          if (!row.dropIn) {
-            return
-          }
-          setDraggedOver(DraggedTo.insideFolder)
+        onMouseDown={(event) => startDrag(event, dropKey, row)}
+        {...{
+          [DROP_KEY_ATTR]: dropKey,
+          [DROP_IN_ATTR]: row.dropIn ? 'true' : 'false',
         }}
         key={row.id}
       >
@@ -423,37 +395,24 @@ const SidebarNestedTreeRow = ({
           (row.rows || []).map((child, i) => (
             <SidebarNestedTreeRow
               isLastRow={i === (row.rows || []).length - 1}
-              draggingItem={draggingItem}
               row={child}
               key={`${prefix}-${child.id}`}
               prefix={prefix}
               setCreationFormIsOpened={setCreationFormIsOpened}
-              setDraggingItem={setDraggingItem}
               draggingCategory={draggingCategory}
             />
           ))}
       </div>
       {draggingItem && row.dropAround && isLastRow && (
         <div
-          draggable={true}
           className={cc([
             'sidebar__drag__zone__border sidebar__drag__zone__border--bottom',
             draggedOver === DraggedTo.afterItem &&
               'sidebar__drag__zone__border--active',
           ])}
-          onDragOver={(event) => {
-            event.preventDefault()
-            event.stopPropagation()
-            setDraggedOver(DraggedTo.afterItem)
-          }}
-          onDragLeave={(event: DragEvent) => {
-            event.preventDefault()
-            event.stopPropagation()
-            setDraggedOver(undefined)
-          }}
-          onDrop={(event) => {
-            event.stopPropagation()
-            onDrop(event, DraggedTo.afterItem)
+          {...{
+            [DROP_KEY_ATTR]: dropKey,
+            [DROP_BORDER_ATTR]: DraggedTo.afterItem,
           }}
         />
       )}
@@ -520,7 +479,18 @@ const Container = styled.div`
     position: relative;
   }
 
+  &.sidebar__tree--dragging,
+  &.sidebar__tree--dragging * {
+    cursor: grabbing !important;
+  }
+
   .sidebar__drag__zone {
+    user-select: none;
+
+    &.sidebar__drag__zone--dragged {
+      opacity: 0.5;
+    }
+
     &.sidebar__drag__zone--dragged-over {
       background-color: rgba(47, 111, 151, 0.6) !important;
 
@@ -555,6 +525,11 @@ const Container = styled.div`
       display: block;
       position: relative;
       top: 7px;
+    }
+
+    &.sidebar__drag__zone__border--bottom {
+      top: auto;
+      bottom: -8px;
     }
 
     &.sidebar__drag__zone__border--active::after {
