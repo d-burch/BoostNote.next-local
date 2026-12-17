@@ -78,6 +78,7 @@ const SidebarItem: AppComponent<SidebarTreeItemProps & SharedProps> = ({
         className,
         'sidebar__tree__item',
         isCategory && 'sidebar__category',
+        folded != null && !isCategory && 'sidebar__tree__item--folder',
         focused && 'focused',
         active && 'sidebar__tree__item--active',
       ])}
@@ -250,6 +251,10 @@ const Container = styled.div<{ depth: number }>`
         color: inherit;
       }
     }
+  }
+
+  &.sidebar__tree__item--folder .sidebar__tree__item__label {
+    font-weight: 600;
   }
 
   &.sidebar__category {
